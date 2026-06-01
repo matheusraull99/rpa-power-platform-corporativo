@@ -1,0 +1,33 @@
+{
+  "EntityLogicalName": "rpa_job",
+  "SchemaName": "RpaJob",
+  "DisplayName": "RPA Job",
+  "PrimaryNameAttribute": "rpa_name",
+  "OwnershipType": "UserOwned",
+  "Attributes": [
+    { "LogicalName": "rpa_name",        "Type": "Text",     "MaxLength": 100, "IsPrimaryName": true },
+    { "LogicalName": "rpa_bot",         "Type": "Text",     "MaxLength": 60 },
+    { "LogicalName": "rpa_status",      "Type": "OptionSet",
+      "Options": [
+        { "Value": 1, "Label": "Queued"  },
+        { "Value": 2, "Label": "Running" },
+        { "Value": 3, "Label": "OK"      },
+        { "Value": 4, "Label": "Failed"  }
+      ]
+    },
+    { "LogicalName": "rpa_payload",     "Type": "Memo",     "Description": "JSON serializado" },
+    { "LogicalName": "rpa_started_on",  "Type": "DateTime" },
+    { "LogicalName": "rpa_finished_on", "Type": "DateTime" },
+    { "LogicalName": "rpa_attempts",    "Type": "Integer",  "MinValue": 0 },
+    { "LogicalName": "rpa_error_type",  "Type": "Text",     "MaxLength": 80 },
+    { "LogicalName": "rpa_error_msg",   "Type": "Memo" }
+  ],
+  "Relationships": [
+    {
+      "RelationshipType": "OneToMany",
+      "ReferencingEntity": "rpa_job_log",
+      "ReferencedAttribute": "rpa_jobid",
+      "ReferencingAttribute": "rpa_job"
+    }
+  ]
+}

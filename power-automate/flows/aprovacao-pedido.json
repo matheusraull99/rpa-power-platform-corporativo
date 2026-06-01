@@ -1,0 +1,104 @@
+{
+  "name": "AprovacaoPedido",
+  "description": "Trigger HTTP do Bitrix24 -> aprovacao no Teams -> Dataverse + notificacao",
+  "schema_version": "1.0.0.0",
+  "triggers": {
+    "manual": {
+      "type": "Request",
+      "kind": "Http",
+      "inputs": {
+        "schema": {
+          "type": "object",
+          "properties": {
+            "deal_id":   { "type": "string" },
+            "valor":     { "type": "number" },
+            "solicitante_email": { "type": "string" }
+          },
+          "required": ["deal_id", "valor", "solicitante_email"]
+        }
+      }
+    }
+  },
+  "actions": {
+    "Get_deal_details": {
+      "type": "Http",
+      "inputs": {
+        "method": "GET",
+        "uri": "@{parameters('BitrixBaseUrl')}/rest/crm.deal.get?id=@{triggerBody()?['deal_id']}",
+        "headers": { "Authorization": "@{parameters('BitrixToken')}" }
+      },
+      "runAfter": {}
+    },
+    "Start_approval": {
+      "type": "OpenApiConnectionWebhook",
+      "inputs": {
+        "host": { "connectionName": "shared_approvals", "operationId": "StartAndWaitForAnApproval" },
+        "parameters": {
+          "approvalType": "Approve/Reject - First to respond",
+          "title": "Aprovar pedido @{triggerBody()?['deal_id']} - R$ @{triggerBody()?['valor']}",
+          "assignedTo": "gerente@exemplo.com",
+          "details": "Solicitante: @{triggerBody()?['solicitante_email']}"
+        }
+      },
+      "runAfter": { "Get_deal_details": ["Succeeded"] }
+    },
+    "Condition_Aprovado": {
+      "type": "If",
+      "expression": {
+        "equals": ["@outputs('Start_approval')?['body/outcome']", "Approve"]
+      },
+      "actions": {
+        "Dataverse_Add_row_aprovado": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": { "connectionName": "shared_commondataserviceforapps", "operationId": "CreateRecord" },
+            "parameters": {
+              "entityName": "rpa_aprovacoes",
+              "item": {
+                "rpa_deal_id":    "@{triggerBody()?['deal_id']}",
+                "rpa_status":     "Aprovado",
+                "rpa_decidido_em": "@{utcNow()}"
+              }
+            }
+          }
+        },
+        "Teams_Notificar_aprovado": {
+          "type": "OpenApiConnection",
+          "inputs": {
+            "host": { "connectionName": "shared_teams", "operationId": "PostMessageToChannel" },
+            "parameters": {
+              "channelId":  "@{parameters('TeamsChannelId')}",
+              "messageBody": "Pedido @{triggerBody()?['deal_id']} APROVADO."
+            }
+          }
+        }
+      },
+      "else": {
+        "actions": {
+          "Dataverse_Add_row_rejeitado": {
+            "type": "OpenApiConnection",
+            "inputs": {
+              "host": { "connectionName": "shared_commondataserviceforapps", "operationId": "CreateRecord" },
+              "parameters": {
+                "entityName": "rpa_aprovacoes",
+                "item": {
+                  "rpa_deal_id": "@{triggerBody()?['deal_id']}",
+                  "rpa_status":  "Rejeitado"
+                }
+              }
+            }
+          }
+        }
+      },
+      "runAfter": { "Start_approval": ["Succeeded"] }
+    },
+    "Response_OK": {
+      "type": "Response",
+      "inputs": {
+        "statusCode": 200,
+        "body": { "decisao": "@{outputs('Start_approval')?['body/outcome']}" }
+      },
+      "runAfter": { "Condition_Aprovado": ["Succeeded"] }
+    }
+  }
+}

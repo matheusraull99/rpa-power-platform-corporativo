@@ -1,0 +1,74 @@
+# =============================================================
+# Copilot Studio — Topico "Consultar Status do Pedido"
+# Linguagem: bot framework YAML (export do Copilot Studio)
+# =============================================================
+kind: AdaptiveDialog
+beginDialog:
+  kind: OnRecognizedIntent
+  intent:
+    triggerQueries:
+      - qual o status do meu pedido
+      - cade meu pedido
+      - pedido numero {numero}
+      - como esta o pedido {numero}
+
+  actions:
+
+    - kind: Question
+      id: capturar_numero
+      variable: Topic.numero_pedido
+      prompt: "Qual o numero do pedido?"
+      entity: PrebuiltEntity.Number
+
+    - kind: InvokeFlowAction
+      id: chamar_flow
+      input:
+        binding:
+          numero_pedido: =Topic.numero_pedido
+      output:
+        binding:
+          status:        Topic.status
+          etapa_atual:   Topic.etapa_atual
+          prazo:         Topic.prazo
+      flowId: GetPedidoStatus_FlowId_AQUI
+
+    - kind: SendActivity
+      activity:
+        attachments:
+          - $kind: AdaptiveCard
+            type: AdaptiveCard
+            version: '1.5'
+            body:
+              - type: TextBlock
+                text: "Pedido @{Topic.numero_pedido}"
+                weight: Bolder
+                size: Medium
+              - type: FactSet
+                facts:
+                  - title: "Status"
+                    value: "=Topic.status"
+                  - title: "Etapa"
+                    value: "=Topic.etapa_atual"
+                  - title: "Prazo"
+                    value: "=Topic.prazo"
+
+    - kind: Question
+      id: pergunta_notificacao
+      variable: Topic.quer_notificar
+      prompt: "Deseja receber notificacao quando o pedido andar de etapa?"
+      entity: PrebuiltEntity.YesNo
+
+    - kind: ConditionGroup
+      id: condicao_notificacao
+      conditions:
+        - id: sim
+          condition: =Topic.quer_notificar = true
+          actions:
+            - kind: InvokeFlowAction
+              flowId: SubscribeToOrderUpdates_FlowId_AQUI
+              input:
+                binding:
+                  numero_pedido: =Topic.numero_pedido
+                  user_email:    =System.User.PrincipalName
+            - kind: SendActivity
+              activity: "Pronto, vou te avisar quando andar."

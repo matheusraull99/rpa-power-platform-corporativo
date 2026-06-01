@@ -1,0 +1,7 @@
+*.zip
+*.msapp
+node_modules/
+.pac/
+.idea/
+.vscode/
+secrets.json
